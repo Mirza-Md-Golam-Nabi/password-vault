@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
@@ -53,6 +54,11 @@ class User extends Authenticatable implements FilamentUser, HasAvatar, MustVerif
         return ($this->avatar && $storage->exists($this->avatar))
             ? $storage->url($this->avatar)
             : null;
+    }
+
+    public function userKey(): HasOne
+    {
+        return $this->hasOne(UserKey::class);
     }
 
     public function passwords(): HasMany

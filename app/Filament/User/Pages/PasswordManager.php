@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Filament\User\Pages;
 
 use App\Models\Password;
@@ -45,9 +46,9 @@ class PasswordManager extends Page
             ->where('user_id', Auth::id())
             ->when($this->search, function ($query) {
                 $query->where(function ($subQuery) {
-                    $subQuery->where('name', 'like', '%' . $this->search . '%')
-                        ->orWhere('url', 'like', '%' . $this->search . '%')
-                        ->orWhere('username', 'like', '%' . $this->search . '%');
+                    $subQuery->where('name', 'like', '%'.$this->search.'%')
+                        ->orWhere('url', 'like', '%'.$this->search.'%')
+                        ->orWhere('username', 'like', '%'.$this->search.'%');
                 });
             })
             ->latest('id')

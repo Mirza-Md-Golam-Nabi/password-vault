@@ -18,49 +18,31 @@ class PasswordManager extends Page
 
     protected ?string $heading = '';
 
-    public $search = '';
+    public string $search = '';
 
-    public $selectedItemId = null;
+    public ?int $selectedItemId = null;
 
-    public $revealPassword = false;
-
-    public function selectItem($id)
+    public function selectItem(int $id): void
     {
         $this->selectedItemId = $id;
-        $this->revealPassword = false; // নতুন আইটেম সিলেক্ট হলে পাসওয়ার্ড হাইড থাকবে
     }
 
-    public function togglePassword()
-    {
-        $this->revealPassword = ! $this->revealPassword;
-    }
-
-    /**
-     * বাম পাশের আইটেম লিস্ট (Computed)
-     * এটি শুধুমাত্র পেজ লোড হলে এবং সার্চ চেঞ্জ হলে রান করবে।
-     */
     #[Computed]
     public function items()
     {
         return Password::query()
             ->where('user_id', Auth::id())
-            ->when($this->search, function ($query) {
-                $query->where(function ($subQuery) {
-                    $subQuery->where('name', 'like', '%'.$this->search.'%')
-                        ->orWhere('username', 'like', '%'.$this->search.'%');
-                });
-            })
+            ->when($this->search, fn ($q) =>
+                $q->where(fn ($sub) =>
+                    $sub->where('name', 'like', "%{$this->search}%")
+                        ->orWhere('username', 'like', "%{$this->search}%")
+                )
+            )
             ->latest('id')
-            ->select([
-                'id', 'user_id', 'name', 'username', 'encrypted_password', 'iv', 'encrypted_item_key',
-            ])
+            ->select(['id', 'name', 'username', 'encrypted_password', 'iv', 'encrypted_item_key'])
             ->get();
     }
 
-    /**
-     * ডান পাশের সিঙ্গেল সিলেক্টেড আইটেম (Computed)
-     * যখনই আইটেম ক্লিক করবেন, শুধু এই ১টি ডেটা আলাদাভাবে কোয়েরি হবে।
-     */
     #[Computed]
     public function selectedItem()
     {
@@ -68,11 +50,6 @@ class PasswordManager extends Page
             return null;
         }
 
-        return Password::query()
-            ->where('user_id', Auth::id())
-            ->select([
-                'id', 'user_id', 'name', 'username', 'encrypted_password', 'iv', 'encrypted_item_key',
-            ])
-            ->find($this->selectedItemId);
+        return $this->items->firstWhere('id', $this->selectedItemId);
     }
 }

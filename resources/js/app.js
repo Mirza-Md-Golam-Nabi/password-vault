@@ -3,6 +3,7 @@ import {
     encryptEntry,
     decryptEntry,
     register,
+    deriveKEK,
 } from "./encryption/vault.js";
 
 window.VaultCrypto = { login, encryptEntry, decryptEntry, register };
@@ -11,6 +12,44 @@ window.VaultPrivateKey = null;
 // Temporarily holds the plaintext password between form submit and 'zk-data' event
 let loginTempPassword = null;
 let zkNewItemBound = false;
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function toBase64(buffer) {
+    return btoa(String.fromCharCode(...new Uint8Array(buffer)));
+}
+
+function fromBase64(b64) {
+    return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+}
+
+async function importPrivateKey(pkcs8Bytes) {
+    return crypto.subtle.importKey(
+        'pkcs8',
+        pkcs8Bytes,
+        { name: 'RSA-OAEP', hash: 'SHA-256' },
+        false,
+        ['decrypt'],
+    );
+}
+
+// ─── Session Storage: persist private key across full-page redirects ──────────
+
+async function savePrivateKeyToSession(rawPkcs8Bytes) {
+    sessionStorage.setItem('vault_pk', toBase64(rawPkcs8Bytes));
+}
+
+async function restorePrivateKey() {
+    if (window.VaultPrivateKey) return;
+    const stored = sessionStorage.getItem('vault_pk');
+    if (!stored) return;
+    try {
+        window.VaultPrivateKey = await importPrivateKey(fromBase64(stored));
+    } catch {
+        sessionStorage.removeItem('vault_pk');
+        window.VaultPrivateKey = null;
+    }
+}
 
 // ─── Helper: Find the Livewire component that owns a given element ────────────
 
@@ -51,13 +90,15 @@ function setupZKRegisterForm() {
                 privateKeyIVBase64,
             } = await register(password);
 
-            // Decrypt private key and keep it in RAM for this session
-            window.VaultPrivateKey = await login(
-                password,
-                saltBase64,
-                encryptedPrivateKeyBase64,
-                privateKeyIVBase64,
+            // Decrypt private key raw bytes, store in sessionStorage, import as CryptoKey
+            const kek = await deriveKEK(password, saltBase64);
+            const rawBytes = await crypto.subtle.decrypt(
+                { name: 'AES-GCM', iv: fromBase64(privateKeyIVBase64) },
+                kek,
+                fromBase64(encryptedPrivateKeyBase64),
             );
+            await savePrivateKeyToSession(new Uint8Array(rawBytes));
+            window.VaultPrivateKey = await importPrivateKey(new Uint8Array(rawBytes));
 
             await Promise.all([
                 component.set("data.salt", saltBase64),
@@ -112,15 +153,22 @@ function registerZKDataListener() {
             if (!loginTempPassword || !salt) return;
 
             try {
-                // Derive KEK → decrypt RSA private key → store in RAM
-                window.VaultPrivateKey = await login(
-                    loginTempPassword,
-                    salt,
-                    encrypted_private_key,
-                    private_key_iv,
+                // Derive KEK → decrypt RSA private key to raw bytes
+                const kek = await deriveKEK(loginTempPassword, salt);
+                const rawBytes = await crypto.subtle.decrypt(
+                    { name: 'AES-GCM', iv: fromBase64(private_key_iv) },
+                    kek,
+                    fromBase64(encrypted_private_key),
                 );
+
+                // Store raw bytes in sessionStorage — survives full-page redirect
+                await savePrivateKeyToSession(new Uint8Array(rawBytes));
+
+                // Import as non-extractable CryptoKey for runtime use
+                window.VaultPrivateKey = await importPrivateKey(new Uint8Array(rawBytes));
             } catch {
                 window.VaultPrivateKey = null;
+                sessionStorage.removeItem('vault_pk');
             } finally {
                 loginTempPassword = null; // Clear from memory immediately
             }
@@ -181,14 +229,17 @@ function setupZKNewItemForm() {
 
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
 
-document.addEventListener("livewire:init", () => {
+document.addEventListener("livewire:init", async () => {
+    await restorePrivateKey(); // Restore key after full-page redirect
+
     registerZKDataListener(); // Once — event listener survives navigation
 
     setupZKRegisterForm();
     setupZKLoginForm();
     setupZKNewItemForm();
 
-    document.addEventListener("livewire:navigated", () => {
+    document.addEventListener("livewire:navigated", async () => {
+        await restorePrivateKey(); // Restore key after SPA navigation
         setupZKRegisterForm();
         setupZKLoginForm();
         setupZKNewItemForm();

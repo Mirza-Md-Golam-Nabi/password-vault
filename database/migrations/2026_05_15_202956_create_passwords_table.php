@@ -19,23 +19,11 @@ return new class extends Migration
                 ->constrained()
                 ->cascadeOnDelete();
 
-            $table->string('name'); // "Gmail", "Netflix"
-            $table->string('url')->nullable(); // autofill matching এর জন্য
-
-            $table->string('username')->nullable();
-
-            // AES-256-GCM encrypted password (base64 encoded ciphertext)
-            $table->text('encrypted_password')->nullable();
-
-            // IV (Initialization Vector) for encrypted_password — প্রতি encrypt এ নতুন
-            $table->string('password_iv')->nullable(); // base64, 12 bytes for GCM
-
-            // Data Encryption Key — MEK (Master Encryption Key) দিয়ে wrap করা
-            // প্রতিটি item এর আলাদা DEK থাকে
-            $table->text('encrypted_dek');
-
-            // IV for DEK encryption
-            $table->string('dek_iv'); // base64, 12 bytes for GCM
+            $table->string('name');
+            $table->string('username');
+            $table->text('encrypted_password');
+            $table->string('iv');
+            $table->string('encrypted_item_key', 1000);
 
             // Soft delete — trash feature এর জন্য
             $table->timestamps();

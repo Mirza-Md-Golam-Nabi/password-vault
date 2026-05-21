@@ -21,7 +21,19 @@ class Login extends BaseLogin
             ]);
         }
 
-        return parent::authenticate();
+        $response = parent::authenticate();
+
+        $userKey = $user?->userKey;
+        // Authentication succeeded — send ZK key data to JS before the redirect
+        if ($response !== null && $userKey) {
+            $this->dispatch('zk-data',
+                salt: $userKey->salt,
+                encrypted_private_key: $userKey->encrypted_private_key,
+                private_key_iv: $userKey->private_key_iv,
+            );
+        }
+
+        return $response;
     }
 
     public function mount(): void

@@ -47,15 +47,12 @@ class PasswordManager extends Page
             ->when($this->search, function ($query) {
                 $query->where(function ($subQuery) {
                     $subQuery->where('name', 'like', '%'.$this->search.'%')
-                        ->orWhere('url', 'like', '%'.$this->search.'%')
                         ->orWhere('username', 'like', '%'.$this->search.'%');
                 });
             })
             ->latest('id')
             ->select([
-                'id', 'name', 'username', 'url',
-                'encrypted_password', 'password_iv',
-                'encrypted_dek', 'dek_iv',
+                'id', 'user_id', 'name', 'username', 'encrypted_password', 'iv', 'encrypted_item_key',
             ])
             ->get();
     }
@@ -74,9 +71,7 @@ class PasswordManager extends Page
         return Password::query()
             ->where('user_id', Auth::id())
             ->select([
-                'id', 'name', 'username', 'url',
-                'encrypted_password', 'password_iv',
-                'encrypted_dek', 'dek_iv',
+                'id', 'user_id', 'name', 'username', 'encrypted_password', 'iv', 'encrypted_item_key',
             ])
             ->find($this->selectedItemId);
     }

@@ -136,10 +136,10 @@ export async function login(password, saltBase64, encryptedPrivateKeyBase64, pri
 }
 
 // ─── Save Password Entry ──────────────────────────────────────────────────────
-// entryObject: { username, password, ...any other fields }
+// password: plain text password string to encrypt
 // Returns encrypted blobs to store in the database.
 
-export async function encryptEntry(entryObject, publicKeyBase64) {
+export async function encryptEntry(password, publicKeyBase64) {
     const publicKey = await importPublicKey(publicKeyBase64);
 
     const itemKey = await crypto.subtle.generateKey(
@@ -152,7 +152,7 @@ export async function encryptEntry(entryObject, publicKeyBase64) {
     const encryptedEntry = await crypto.subtle.encrypt(
         { name: 'AES-GCM', iv },
         itemKey,
-        new TextEncoder().encode(JSON.stringify(entryObject)),
+        new TextEncoder().encode(password),
     );
 
     const rawItemKey = await crypto.subtle.exportKey('raw', itemKey);
@@ -171,7 +171,7 @@ export async function encryptEntry(entryObject, publicKeyBase64) {
 
 // ─── Decrypt Password Entry ───────────────────────────────────────────────────
 // privateKey: CryptoKey from login()
-// Returns the original entryObject: { username, password, ... }
+// Returns the original plain text password string
 
 export async function decryptEntry(encryptedEntryBase64, entryIVBase64, encryptedItemKeyBase64, privateKey) {
     const rawItemKey = await crypto.subtle.decrypt(
@@ -194,7 +194,7 @@ export async function decryptEntry(encryptedEntryBase64, entryIVBase64, encrypte
         fromBase64(encryptedEntryBase64),
     );
 
-    return JSON.parse(new TextDecoder().decode(decrypted));
+    return new TextDecoder().decode(decrypted);
 }
 
 // ─── Share Entry ──────────────────────────────────────────────────────────────

@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('username');
             $table->text('encrypted_password');
             $table->string('iv');
-            $table->string('encrypted_item_key', 1000);
+            $table->text('encrypted_item_key');
 
             // Soft delete — trash feature এর জন্য
             $table->timestamps();

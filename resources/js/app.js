@@ -176,10 +176,58 @@ function registerZKDataListener() {
     );
 }
 
-// ─── New Item — Login Action Modal ───────────────────────────────────────────
-// Intercept the Filament action modal form submit, encrypt entry, then call
-// callMountedAction so the server only ever receives encrypted data.
+// ─── New Item — Action Handlers ──────────────────────────────────────────────
+// Each handler: intercepts submit, encrypts the sensitive field, sets hidden
+// Livewire state, then calls callMountedAction.
 // Action form data lives at mountedActions.{index}.data.* in Livewire state.
+
+async function handleLoginAction(e, component, index) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const password = component.mountedActions[index]?.data?.password ?? "";
+    if (!password) return;
+
+    const publicKey = await component.call("getPublicKey");
+    if (!publicKey) return;
+
+    const { encryptedEntryBase64, entryIVBase64, encryptedItemKeyBase64 } =
+        await window.VaultCrypto.encryptEntry(password, publicKey);
+
+    const path = `mountedActions.${index}.data`;
+    await Promise.all([
+        component.set(`${path}.encrypted_password`, encryptedEntryBase64),
+        component.set(`${path}.iv`, entryIVBase64),
+        component.set(`${path}.encrypted_item_key`, encryptedItemKeyBase64),
+    ]);
+
+    component.call("callMountedAction");
+}
+
+async function handlePasskeyAction(e, component, index) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const credentialId = component.mountedActions[index]?.data?.credential_id ?? "";
+    if (!credentialId) return;
+
+    const publicKey = await component.call("getPublicKey");
+    if (!publicKey) return;
+
+    const { encryptedEntryBase64, entryIVBase64, encryptedItemKeyBase64 } =
+        await window.VaultCrypto.encryptEntry(credentialId, publicKey);
+
+    const path = `mountedActions.${index}.data`;
+    await Promise.all([
+        component.set(`${path}.encrypted_credential_id`, encryptedEntryBase64),
+        component.set(`${path}.iv`, entryIVBase64),
+        component.set(`${path}.encrypted_item_key`, encryptedItemKeyBase64),
+    ]);
+
+    component.call("callMountedAction");
+}
+
+// ─── New Item — Dispatcher ────────────────────────────────────────────────────
 
 function setupZKNewItemForm() {
     if (zkNewItemBound) return;
@@ -188,40 +236,16 @@ function setupZKNewItemForm() {
     document.addEventListener(
         "submit",
         async (e) => {
-            const form = e.target;
-            const component = findComponent(form);
+            const component = findComponent(e.target);
             if (!component) return;
 
-            // Only handle the 'login' action modal
             const actions = component.mountedActions ?? [];
-            const loginIndex = actions.findIndex((a) => a?.name === "login");
-            if (loginIndex === -1) return;
 
-            e.preventDefault();
-            e.stopImmediatePropagation();
+            const loginIndex   = actions.findIndex((a) => a?.name === "login");
+            const passkeyIndex = actions.findIndex((a) => a?.name === "passkey");
 
-            const actionData = actions[loginIndex]?.data ?? {};
-            const password = actionData.password  ?? "";
-
-            if (!password) return;
-
-            const publicKey = await component.call("getPublicKey");
-            if (!publicKey) return;
-
-            const { encryptedEntryBase64, entryIVBase64, encryptedItemKeyBase64 } =
-                await window.VaultCrypto.encryptEntry(
-                    password,
-                    publicKey,
-                );
-
-            const statePath = `mountedActions.${loginIndex}.data`;
-            await Promise.all([
-                component.set(`${statePath}.encrypted_password`, encryptedEntryBase64),
-                component.set(`${statePath}.iv`, entryIVBase64),
-                component.set(`${statePath}.encrypted_item_key`, encryptedItemKeyBase64),
-            ]);
-
-            component.call("callMountedAction");
+            if (loginIndex !== -1)   return handleLoginAction(e, component, loginIndex);
+            if (passkeyIndex !== -1) return handlePasskeyAction(e, component, passkeyIndex);
         },
         true,
     );

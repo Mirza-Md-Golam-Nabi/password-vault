@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Pages;
 
+use App\Models\PassKey;
 use App\Models\Password;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -12,6 +13,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Auth;
 
 class NewItems extends Page
 {
@@ -48,7 +50,6 @@ class NewItems extends Page
                 ])
                 ->modalWidth('md')
                 ->action(function (array $data): void {
-
                     Password::create([
                         'user_id' => auth()->user()?->id,
                         'name' => $data['name'],
@@ -67,14 +68,29 @@ class NewItems extends Page
             Action::make('passkey')
                 ->modalHeading('Add Passkey')
                 ->schema([
+                    Hidden::make('encrypted_credential_id'),
+                    Hidden::make('iv'),
+                    Hidden::make('encrypted_item_key'),
                     TextInput::make('name')->required(),
-                    TextInput::make('credential_id')->label('Credential ID')->required(),
+                    TextInput::make('username')->required(),
+                    TextInput::make('credential_id')->password()->revealable()->required()->dehydrated(false),
                 ])
-                ->action(fn (array $data) => NewItem::create([
-                    'type' => 'passkey',
-                    'name' => $data['name'],
-                    'data' => ['credential_id' => $data['credential_id']],
-                ])),
+                ->modalWidth('md')
+                ->action(function (array $data): void {
+                    PassKey::create([
+                        'user_id'                => Auth::id(),
+                        'name'                   => $data['name'],
+                        'username'               => $data['username'],
+                        'encrypted_credential_id' => $data['encrypted_credential_id'],
+                        'iv'                     => $data['iv'],
+                        'encrypted_item_key'     => $data['encrypted_item_key'],
+                    ]);
+
+                    Notification::make()
+                        ->title('Saved successfully')
+                        ->success()
+                        ->send();
+                }),
 
             Action::make('card')
                 ->modalHeading('Add Card')

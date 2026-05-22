@@ -18,34 +18,13 @@ return new class extends Migration
                 ->constrained()
                 ->cascadeOnDelete();
 
-            $table->string('name'); // e.g. "DBBL Visa Card"
-            $table->string('card_type')->nullable(); // visa | mastercard | amex
-
-            // Encrypted fields
-            $table->text('encrypted_cardholder_name')->nullable();
-            $table->string('cardholder_name_iv')->nullable();
-
-            $table->text('encrypted_card_number'); // full card number encrypted
-            $table->string('card_number_iv');
-
-            // last 4 digits plaintext — for UI view
-            $table->string('last_four', 4)->nullable();
-
-            $table->text('encrypted_expiry'); // MM/YY encrypted
-            $table->string('expiry_iv');
-
+            $table->string('name');
+            $table->string('cardholder_name');
+            $table->string('card_number');
+            $table->string('expiry');
             $table->text('encrypted_cvv');
-            $table->string('cvv_iv');
-
-            $table->text('encrypted_pin')->nullable();
-            $table->string('pin_iv')->nullable();
-
-            $table->text('encrypted_billing_address')->nullable();
-            $table->string('billing_address_iv')->nullable();
-
-            // DEK — এই card এর জন্য dedicated encryption key
-            $table->text('encrypted_dek');
-            $table->string('dek_iv');
+            $table->string('iv');
+            $table->text('encrypted_item_key');
 
             $table->timestamps();
             $table->softDeletes();

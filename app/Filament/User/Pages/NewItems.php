@@ -2,6 +2,7 @@
 
 namespace App\Filament\User\Pages;
 
+use App\Models\Card;
 use App\Models\PassKey;
 use App\Models\Password;
 use BackedEnum;
@@ -78,12 +79,12 @@ class NewItems extends Page
                 ->modalWidth('md')
                 ->action(function (array $data): void {
                     PassKey::create([
-                        'user_id'                => Auth::id(),
-                        'name'                   => $data['name'],
-                        'username'               => $data['username'],
+                        'user_id' => Auth::id(),
+                        'name' => $data['name'],
+                        'username' => $data['username'],
                         'encrypted_credential_id' => $data['encrypted_credential_id'],
-                        'iv'                     => $data['iv'],
-                        'encrypted_item_key'     => $data['encrypted_item_key'],
+                        'iv' => $data['iv'],
+                        'encrypted_item_key' => $data['encrypted_item_key'],
                     ]);
 
                     Notification::make()
@@ -95,22 +96,33 @@ class NewItems extends Page
             Action::make('card')
                 ->modalHeading('Add Card')
                 ->schema([
+                    Hidden::make('encrypted_cvv'),
+                    Hidden::make('iv'),
+                    Hidden::make('encrypted_item_key'),
                     TextInput::make('name')->required(),
                     TextInput::make('cardholder_name')->label('Cardholder Name')->required(),
                     TextInput::make('card_number')->label('Card Number')->required(),
                     TextInput::make('expiry')->label('Expiry (MM/YY)')->required(),
-                    TextInput::make('cvv')->password()->revealable()->required(),
+                    TextInput::make('cvv')->password()->revealable()->required()->dehydrated(false),
                 ])
-                ->action(fn (array $data) => NewItem::create([
-                    'type' => 'card',
-                    'name' => $data['name'],
-                    'data' => [
+                ->modalWidth('md')
+                ->action(function (array $data): void {
+                    Card::create([
+                        'user_id' => Auth::id(),
+                        'name' => $data['name'],
                         'cardholder_name' => $data['cardholder_name'],
                         'card_number' => $data['card_number'],
                         'expiry' => $data['expiry'],
-                        'cvv' => $data['cvv'],
-                    ],
-                ])),
+                        'encrypted_cvv' => $data['encrypted_cvv'],
+                        'iv' => $data['iv'],
+                        'encrypted_item_key' => $data['encrypted_item_key'],
+                    ]);
+
+                    Notification::make()
+                        ->title('Saved successfully')
+                        ->success()
+                        ->send();
+                }),
 
             Action::make('identity')
                 ->modalHeading('Add Identity')

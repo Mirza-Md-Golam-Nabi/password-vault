@@ -32,11 +32,9 @@ class PasswordManager extends Page
     {
         return Password::query()
             ->where('user_id', Auth::id())
-            ->when($this->search, fn ($q) =>
-                $q->where(fn ($sub) =>
-                    $sub->where('name', 'like', "%{$this->search}%")
-                        ->orWhere('username', 'like', "%{$this->search}%")
-                )
+            ->when($this->search, fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'like', "%{$this->search}%")
+                ->orWhere('username', 'like', "%{$this->search}%")
+            )
             )
             ->latest('id')
             ->select(['id', 'name', 'username', 'encrypted_password', 'iv', 'encrypted_item_key'])

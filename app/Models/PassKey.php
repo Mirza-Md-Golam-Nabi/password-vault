@@ -23,6 +23,9 @@ class PassKey extends Model
         'encrypted_credential_id',
         'encrypted_item_key',
         'iv',
+        'created_at',
+        'updated_at',
+        'deleted_at',
     ];
 
     public function user()
@@ -44,8 +47,8 @@ class PassKey extends Model
     {
         return [
             'encrypted_credential_id' => $this->encrypted_credential_id,
-            'iv'                      => $this->iv,
-            'encrypted_item_key'      => $this->encrypted_item_key,
+            'iv' => $this->iv,
+            'encrypted_item_key' => $this->encrypted_item_key,
         ];
     }
 }

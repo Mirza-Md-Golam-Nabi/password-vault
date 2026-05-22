@@ -204,6 +204,29 @@ async function handleLoginAction(e, component, index) {
     component.call("callMountedAction");
 }
 
+async function handleCardAction(e, component, index) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const cvv = component.mountedActions[index]?.data?.cvv ?? "";
+    if (!cvv) return;
+
+    const publicKey = await component.call("getPublicKey");
+    if (!publicKey) return;
+
+    const { encryptedEntryBase64, entryIVBase64, encryptedItemKeyBase64 } =
+        await window.VaultCrypto.encryptEntry(cvv, publicKey);
+
+    const path = `mountedActions.${index}.data`;
+    await Promise.all([
+        component.set(`${path}.encrypted_cvv`, encryptedEntryBase64),
+        component.set(`${path}.iv`, entryIVBase64),
+        component.set(`${path}.encrypted_item_key`, encryptedItemKeyBase64),
+    ]);
+
+    component.call("callMountedAction");
+}
+
 async function handlePasskeyAction(e, component, index) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -244,8 +267,11 @@ function setupZKNewItemForm() {
             const loginIndex   = actions.findIndex((a) => a?.name === "login");
             const passkeyIndex = actions.findIndex((a) => a?.name === "passkey");
 
+            const cardIndex    = actions.findIndex((a) => a?.name === "card");
+
             if (loginIndex !== -1)   return handleLoginAction(e, component, loginIndex);
             if (passkeyIndex !== -1) return handlePasskeyAction(e, component, passkeyIndex);
+            if (cardIndex !== -1)    return handleCardAction(e, component, cardIndex);
         },
         true,
     );

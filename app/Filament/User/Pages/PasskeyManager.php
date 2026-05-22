@@ -33,11 +33,9 @@ class PasskeyManager extends Page
     {
         return PassKey::query()
             ->forUser(Auth::id())
-            ->when($this->search, fn ($q) =>
-                $q->where(fn ($sub) =>
-                    $sub->where('name', 'like', "%{$this->search}%")
-                        ->orWhere('username', 'like', "%{$this->search}%")
-                )
+            ->when($this->search, fn ($q) => $q->where(fn ($sub) => $sub->where('name', 'like', "%{$this->search}%")
+                ->orWhere('username', 'like', "%{$this->search}%")
+            )
             )
             ->latest('id')
             ->select(['id', 'name', 'username', 'encrypted_credential_id', 'iv', 'encrypted_item_key'])

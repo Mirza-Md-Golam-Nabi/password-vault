@@ -9,7 +9,6 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -124,37 +123,37 @@ class NewItems extends Page
                         ->send();
                 }),
 
-            Action::make('identity')
-                ->modalHeading('Add Identity')
-                ->schema([
-                    TextInput::make('name')->required(),
-                    TextInput::make('full_name')->label('Full Name')->required(),
-                    TextInput::make('email')->email()->required(),
-                    TextInput::make('phone')->tel(),
-                    TextInput::make('national_id')->label('National ID / Passport'),
-                ])
-                ->action(fn (array $data) => NewItem::create([
-                    'type' => 'identity',
-                    'name' => $data['name'],
-                    'data' => [
-                        'full_name' => $data['full_name'],
-                        'email' => $data['email'],
-                        'phone' => $data['phone'],
-                        'national_id' => $data['national_id'],
-                    ],
-                ])),
+            // Action::make('identity')
+            //     ->modalHeading('Add Identity')
+            //     ->schema([
+            //         TextInput::make('name')->required(),
+            //         TextInput::make('full_name')->label('Full Name')->required(),
+            //         TextInput::make('email')->email()->required(),
+            //         TextInput::make('phone')->tel(),
+            //         TextInput::make('national_id')->label('National ID / Passport'),
+            //     ])
+            //     ->action(fn (array $data) => NewItem::create([
+            //         'type' => 'identity',
+            //         'name' => $data['name'],
+            //         'data' => [
+            //             'full_name' => $data['full_name'],
+            //             'email' => $data['email'],
+            //             'phone' => $data['phone'],
+            //             'national_id' => $data['national_id'],
+            //         ],
+            //     ])),
 
-            Action::make('secure_note')
-                ->modalHeading('Add Secure Note')
-                ->schema([
-                    TextInput::make('name')->label('Title')->required(),
-                    Textarea::make('content')->label('Note')->rows(5)->required(),
-                ])
-                ->action(fn (array $data) => NewItem::create([
-                    'type' => 'secure_note',
-                    'name' => $data['name'],
-                    'data' => ['content' => $data['content']],
-                ])),
+            // Action::make('secure_note')
+            //     ->modalHeading('Add Secure Note')
+            //     ->schema([
+            //         TextInput::make('name')->label('Title')->required(),
+            //         Textarea::make('content')->label('Note')->rows(5)->required(),
+            //     ])
+            //     ->action(fn (array $data) => NewItem::create([
+            //         'type' => 'secure_note',
+            //         'name' => $data['name'],
+            //         'data' => ['content' => $data['content']],
+            //     ])),
         ];
     }
 }

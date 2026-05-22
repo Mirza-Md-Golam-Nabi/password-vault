@@ -37,18 +37,4 @@ class PassKey extends Model
     {
         return $query->where('user_id', $userId);
     }
-
-    public static function findByName(int $userId, string $name): ?self
-    {
-        return static::forUser($userId)->where('name', $name)->first();
-    }
-
-    public function encryptedPayload(): array
-    {
-        return [
-            'encrypted_credential_id' => $this->encrypted_credential_id,
-            'iv' => $this->iv,
-            'encrypted_item_key' => $this->encrypted_item_key,
-        ];
-    }
 }

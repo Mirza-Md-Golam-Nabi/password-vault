@@ -35,7 +35,7 @@
             </div>
         </button>
 
-        <button wire:click="mountAction('identity')"
+        {{-- <button wire:click="mountAction('identity')"
             class="flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:bg-gray-50 hover:border-blue-200 transition text-left">
             <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-blue-100 shrink-0">
                 <x-heroicon-o-user class="w-5 h-5 text-blue-600" />
@@ -55,7 +55,7 @@
                 <p class="font-semibold text-gray-900 dark:text-white text-sm">Secure note</p>
                 <p class="text-xs text-gray-500">Free-form notes</p>
             </div>
-        </button>
+        </button> --}}
 
     </div>
 

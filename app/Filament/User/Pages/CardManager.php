@@ -13,12 +13,15 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
+use UnitEnum;
 
 class CardManager extends Page
 {
     use InteractsWithActions;
 
     protected string $view = 'filament.user.pages.card';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Vault';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCreditCard;
 

@@ -11,12 +11,15 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
+use UnitEnum;
 
 class PasswordManager extends Page
 {
     use InteractsWithActions;
 
     protected string $view = 'filament.user.pages.password';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Vault';
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-key';
 

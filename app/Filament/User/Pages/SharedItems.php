@@ -9,10 +9,13 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
+use UnitEnum;
 
 class SharedItems extends Page
 {
     protected string $view = 'filament.user.pages.shared-items';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Tools';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShare;
 

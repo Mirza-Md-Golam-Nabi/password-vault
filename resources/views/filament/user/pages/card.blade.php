@@ -72,15 +72,38 @@
                                 {{ $this->selectedItem->name }}
                             </h3>
                         </div>
-                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-500 to-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-primary-500/20 flex-shrink-0">
-                            🔑
+
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button
+                                wire:click="mountAction('edit', @js(['id' => $this->selectedItem->id]))"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 bg-white dark:bg-zinc-900 hover:bg-primary-50 hover:text-primary-600 hover:border-primary-200 dark:hover:bg-primary-950/20 dark:hover:text-primary-400 dark:hover:border-primary-800 transition-all duration-200 shadow-sm"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                                Edit
+                            </button>
+
+                            <button
+                                wire:click="mountAction('delete', @js(['id' => $this->selectedItem->id]))"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 bg-white dark:bg-zinc-900 hover:bg-red-50 hover:border-red-300 dark:hover:bg-red-950/20 dark:hover:border-red-800 transition-all duration-200 shadow-sm"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                                Delete
+                            </button>
+
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-500 to-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-primary-500/20">
+                                🔑
+                            </div>
                         </div>
                     </div>
 
                     {{-- Credentials --}}
-                    {{-- wire:key forces Alpine to reinitialize when the selected item changes,
-                         ensuring shown/plaintext state resets between items --}}
-                    <div class="space-y-5" wire:key="creds-{{ $this->selectedItem->id }}">
+                    <div class="space-y-5" wire:key="creds-{{ $this->selectedItem->id }}-{{ $this->selectedItem->updated_at?->timestamp }}">
 
                         {{-- Cardholder name --}}
                         <div class="group/field">
@@ -175,7 +198,7 @@
                                 setTimeout(() => this.copied = false, 2000);
                             }
                         }">
-                            <label class="text-[10px] font-bold text-slate-400 dark:text-zinc-500 tracking-widest block mb-1.5">Password</label>
+                            <label class="text-[10px] font-bold text-slate-400 dark:text-zinc-500 tracking-widest block mb-1.5">CVV</label>
 
                             <p x-show="error" x-text="error" class="text-xs text-red-500 font-medium mb-2" x-cloak></p>
 
@@ -224,5 +247,8 @@
         .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; }
         .fi-main-ctn, .fi-main { overflow: visible !important; }
         .fi-page-header-main-ctn { padding-block: 0px !important; }
+        .fi-header { display: none !important; }
     </style>
+
+    <x-filament-actions::modals />
 </x-filament-panels::page>

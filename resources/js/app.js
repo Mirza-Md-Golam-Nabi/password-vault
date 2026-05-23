@@ -227,6 +227,29 @@ async function handleEditPasswordAction(e, component, index) {
     component.call("callMountedAction");
 }
 
+async function handleEditCardAction(e, component, index) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const cvv = component.mountedActions[index]?.data?.cvv ?? "";
+    if (!cvv) return;
+
+    const publicKey = await component.call("getPublicKey");
+    if (!publicKey) return;
+
+    const { encryptedEntryBase64, entryIVBase64, encryptedItemKeyBase64 } =
+        await window.VaultCrypto.encryptEntry(cvv, publicKey);
+
+    const path = `mountedActions.${index}.data`;
+    await Promise.all([
+        component.set(`${path}.encrypted_cvv`, encryptedEntryBase64),
+        component.set(`${path}.iv`, entryIVBase64),
+        component.set(`${path}.encrypted_item_key`, encryptedItemKeyBase64),
+    ]);
+
+    component.call("callMountedAction");
+}
+
 async function handleEditPasskeyAction(e, component, index) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -322,6 +345,7 @@ function setupZKNewItemForm() {
             if (editIndex !== -1) {
                 const editData = actions[editIndex]?.data ?? {};
                 if ('encrypted_credential_id' in editData) return handleEditPasskeyAction(e, component, editIndex);
+                if ('encrypted_cvv' in editData)           return handleEditCardAction(e, component, editIndex);
                 return handleEditPasswordAction(e, component, editIndex);
             }
         },
@@ -388,6 +412,25 @@ function setupZKEditPrefill() {
                         window.VaultPrivateKey,
                     ).then((plaintext) => {
                         wire.set(`mountedActions.${editIdx}.data.credential_id`, plaintext);
+                    }).catch(() => {
+                        editPrefillSet.delete(sessionKey);
+                    });
+                }
+                return;
+            }
+
+            // Card edit prefill
+            if (data.encrypted_cvv && data.iv && data.encrypted_item_key && !data.cvv) {
+                const sessionKey = data.encrypted_cvv.slice(0, 16);
+                if (!editPrefillSet.has(sessionKey)) {
+                    editPrefillSet.add(sessionKey);
+                    window.VaultCrypto.decryptEntry(
+                        data.encrypted_cvv,
+                        data.iv,
+                        data.encrypted_item_key,
+                        window.VaultPrivateKey,
+                    ).then((plaintext) => {
+                        wire.set(`mountedActions.${editIdx}.data.cvv`, plaintext);
                     }).catch(() => {
                         editPrefillSet.delete(sessionKey);
                     });

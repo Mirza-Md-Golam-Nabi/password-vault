@@ -227,6 +227,29 @@ async function handleEditPasswordAction(e, component, index) {
     component.call("callMountedAction");
 }
 
+async function handleEditPasskeyAction(e, component, index) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const credentialId = component.mountedActions[index]?.data?.credential_id ?? "";
+    if (!credentialId) return;
+
+    const publicKey = await component.call("getPublicKey");
+    if (!publicKey) return;
+
+    const { encryptedEntryBase64, entryIVBase64, encryptedItemKeyBase64 } =
+        await window.VaultCrypto.encryptEntry(credentialId, publicKey);
+
+    const path = `mountedActions.${index}.data`;
+    await Promise.all([
+        component.set(`${path}.encrypted_credential_id`, encryptedEntryBase64),
+        component.set(`${path}.iv`, entryIVBase64),
+        component.set(`${path}.encrypted_item_key`, encryptedItemKeyBase64),
+    ]);
+
+    component.call("callMountedAction");
+}
+
 async function handleCardAction(e, component, index) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -296,7 +319,11 @@ function setupZKNewItemForm() {
             if (loginIndex !== -1)   return handleLoginAction(e, component, loginIndex);
             if (passkeyIndex !== -1) return handlePasskeyAction(e, component, passkeyIndex);
             if (cardIndex !== -1)    return handleCardAction(e, component, cardIndex);
-            if (editIndex !== -1)    return handleEditPasswordAction(e, component, editIndex);
+            if (editIndex !== -1) {
+                const editData = actions[editIndex]?.data ?? {};
+                if ('encrypted_credential_id' in editData) return handleEditPasskeyAction(e, component, editIndex);
+                return handleEditPasswordAction(e, component, editIndex);
+            }
         },
         true,
     );
@@ -328,24 +355,44 @@ function setupZKEditPrefill() {
 
             const data = actions[editIdx]?.data ?? {};
 
-            if (!data.encrypted_password || !data.iv || !data.encrypted_item_key) return;
-            if (data.password) return;
             if (!window.VaultPrivateKey) return;
 
-            const sessionKey = data.encrypted_password.slice(0, 16);
-            if (editPrefillSet.has(sessionKey)) return;
-            editPrefillSet.add(sessionKey);
+            // Password edit prefill
+            if (data.encrypted_password && data.iv && data.encrypted_item_key && !data.password) {
+                const sessionKey = data.encrypted_password.slice(0, 16);
+                if (!editPrefillSet.has(sessionKey)) {
+                    editPrefillSet.add(sessionKey);
+                    window.VaultCrypto.decryptEntry(
+                        data.encrypted_password,
+                        data.iv,
+                        data.encrypted_item_key,
+                        window.VaultPrivateKey,
+                    ).then((plaintext) => {
+                        wire.set(`mountedActions.${editIdx}.data.password`, plaintext);
+                    }).catch(() => {
+                        editPrefillSet.delete(sessionKey);
+                    });
+                }
+                return;
+            }
 
-            window.VaultCrypto.decryptEntry(
-                data.encrypted_password,
-                data.iv,
-                data.encrypted_item_key,
-                window.VaultPrivateKey,
-            ).then((plaintext) => {
-                wire.set(`mountedActions.${editIdx}.data.password`, plaintext);
-            }).catch(() => {
-                editPrefillSet.delete(sessionKey);
-            });
+            // Passkey edit prefill
+            if (data.encrypted_credential_id && data.iv && data.encrypted_item_key && !data.credential_id) {
+                const sessionKey = data.encrypted_credential_id.slice(0, 16);
+                if (!editPrefillSet.has(sessionKey)) {
+                    editPrefillSet.add(sessionKey);
+                    window.VaultCrypto.decryptEntry(
+                        data.encrypted_credential_id,
+                        data.iv,
+                        data.encrypted_item_key,
+                        window.VaultPrivateKey,
+                    ).then((plaintext) => {
+                        wire.set(`mountedActions.${editIdx}.data.credential_id`, plaintext);
+                    }).catch(() => {
+                        editPrefillSet.delete(sessionKey);
+                    });
+                }
+            }
         });
     });
 }

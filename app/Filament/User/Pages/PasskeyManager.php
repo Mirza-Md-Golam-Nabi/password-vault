@@ -2,7 +2,10 @@
 
 namespace App\Filament\User\Pages;
 
+use App\Enums\SharedItemStatus;
 use App\Models\PassKey;
+use App\Models\SharedItem;
+use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -41,6 +44,32 @@ class PasskeyManager extends Page
     public function getPublicKey(): string
     {
         return Auth::user()?->userKey?->public_key ?? '';
+    }
+
+    public function getRecipientPublicKey(string $email): array
+    {
+        $user = User::query()
+            ->where('email', $email)
+            ->where('id', '!=', Auth::id())
+            ->first();
+
+        if (! $user) {
+            return ['error' => 'User not found.'];
+        }
+
+        if (! $user->userKey?->public_key) {
+            return ['error' => 'This user has no encryption key.'];
+        }
+
+        return [
+            'id'         => $user->id,
+            'public_key' => $user->userKey->public_key,
+        ];
+    }
+
+    public function notifyError(string $message): void
+    {
+        Notification::make()->title($message)->danger()->send();
     }
 
     protected function getActions(): array
@@ -83,6 +112,40 @@ class PasskeyManager extends Page
 
                     Notification::make()
                         ->title('Updated successfully')
+                        ->success()
+                        ->send();
+                }),
+
+            Action::make('share')
+                ->modalHeading('Share Passkey')
+                ->schema([
+                    Hidden::make('recipient_id'),
+                    Hidden::make('re_encrypted_item_key'),
+                    Hidden::make('encrypted_item_key'),
+                    TextInput::make('email')
+                        ->label('Recipient Email')
+                        ->email()
+                        ->required(),
+                ])
+                ->fillForm(function (array $arguments): array {
+                    $item = PassKey::query()->find($arguments['id']);
+                    return [
+                        'encrypted_item_key' => $item?->encrypted_item_key ?? '',
+                    ];
+                })
+                ->modalWidth('md')
+                ->action(function (array $data, array $arguments): void {
+                    SharedItem::create([
+                        'shareable_type'     => PassKey::class,
+                        'shareable_id'       => $arguments['id'],
+                        'owner_id'           => Auth::id(),
+                        'recipient_id'       => $data['recipient_id'],
+                        'encrypted_item_key' => $data['re_encrypted_item_key'],
+                        'status'             => SharedItemStatus::Active->value,
+                    ]);
+
+                    Notification::make()
+                        ->title('Shared successfully')
                         ->success()
                         ->send();
                 }),

@@ -4,9 +4,10 @@ import {
     decryptEntry,
     register,
     deriveKEK,
+    reEncryptItemKeyForRecipient,
 } from "./encryption/vault.js";
 
-window.VaultCrypto = { login, encryptEntry, decryptEntry, register };
+window.VaultCrypto = { login, encryptEntry, decryptEntry, register, reEncryptItemKeyForRecipient };
 window.VaultPrivateKey = null;
 
 // Temporarily holds the plaintext password between form submit and 'zk-data' event
@@ -41,6 +42,20 @@ async function savePrivateKeyToSession(rawPkcs8Bytes) {
 
 async function restorePrivateKey() {
     if (window.VaultPrivateKey) return;
+
+    // Pending data written synchronously before redirect — derive key now
+    const pending = sessionStorage.getItem('_vault_zk_pending');
+    if (pending) {
+        try {
+            const { p, s, epk, kiv } = JSON.parse(pending);
+            sessionStorage.removeItem('_vault_zk_pending');
+            await deriveAndStorePrivateKey(p, s, epk, kiv);
+        } catch {
+            sessionStorage.removeItem('_vault_zk_pending');
+        }
+        return;
+    }
+
     const stored = sessionStorage.getItem('vault_pk');
     if (!stored) return;
     try {
@@ -142,36 +157,51 @@ function setupZKLoginForm() {
     );
 }
 
+// ─── Key derivation helper ────────────────────────────────────────────────────
+
+async function deriveAndStorePrivateKey(password, salt, encryptedPrivateKey, privateKeyIV) {
+    try {
+        const kek = await deriveKEK(password, salt);
+        const rawBytes = await crypto.subtle.decrypt(
+            { name: 'AES-GCM', iv: fromBase64(privateKeyIV) },
+            kek,
+            fromBase64(encryptedPrivateKey),
+        );
+        await savePrivateKeyToSession(new Uint8Array(rawBytes));
+        window.VaultPrivateKey = await importPrivateKey(new Uint8Array(rawBytes));
+        sessionStorage.removeItem('_vault_zk_pending');
+    } catch {
+        window.VaultPrivateKey = null;
+        sessionStorage.removeItem('vault_pk');
+    }
+}
+
 // ─── ZK data event — fired by PHP only on successful authentication ───────────
 
-// Registered once at init; loginTempPassword is module-level so it persists
-// between the submit handler and this async callback.
+// The zk-data event fires before a full-page redirect. Argon2id (~300-500 ms)
+// cannot complete before the page navigates, so we store everything synchronously
+// first. restorePrivateKey() on the next page finishes the derivation.
 function registerZKDataListener() {
     Livewire.on(
         "zk-data",
-        async ({ salt, encrypted_private_key, private_key_iv }) => {
-            if (!loginTempPassword || !salt) return;
+        ({ salt, encrypted_private_key, private_key_iv }) => {
+            const password = loginTempPassword;
+            loginTempPassword = null;
 
+            if (!password || !salt) return;
+
+            // Persist synchronously so it survives a full-page redirect
             try {
-                // Derive KEK → decrypt RSA private key to raw bytes
-                const kek = await deriveKEK(loginTempPassword, salt);
-                const rawBytes = await crypto.subtle.decrypt(
-                    { name: 'AES-GCM', iv: fromBase64(private_key_iv) },
-                    kek,
-                    fromBase64(encrypted_private_key),
-                );
+                sessionStorage.setItem('_vault_zk_pending', JSON.stringify({
+                    p:    password,
+                    s:    salt,
+                    epk:  encrypted_private_key,
+                    kiv: private_key_iv,
+                }));
+            } catch { /* storage full — best effort */ }
 
-                // Store raw bytes in sessionStorage — survives full-page redirect
-                await savePrivateKeyToSession(new Uint8Array(rawBytes));
-
-                // Import as non-extractable CryptoKey for runtime use
-                window.VaultPrivateKey = await importPrivateKey(new Uint8Array(rawBytes));
-            } catch {
-                window.VaultPrivateKey = null;
-                sessionStorage.removeItem('vault_pk');
-            } finally {
-                loginTempPassword = null; // Clear from memory immediately
-            }
+            // Also start derivation immediately for SPA / no-redirect cases
+            deriveAndStorePrivateKey(password, salt, encrypted_private_key, private_key_iv);
         },
     );
 }
@@ -225,6 +255,48 @@ async function handleEditPasswordAction(e, component, index) {
     ]);
 
     component.call("callMountedAction");
+}
+
+async function handleShareAction(e, component, index) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const data = component.mountedActions[index]?.data ?? {};
+    const email = data.email ?? '';
+    if (!email) return;
+
+    if (!window.VaultPrivateKey) {
+        await component.call('notifyError', 'Session expired. Please log in again.');
+        return;
+    }
+
+    const encryptedItemKey = data.encrypted_item_key ?? '';
+    if (!encryptedItemKey) return;
+
+    const result = await component.call('getRecipientPublicKey', email);
+
+    if (result?.error) {
+        await component.call('notifyError', result.error);
+        return;
+    }
+
+    try {
+        const reEncryptedKey = await window.VaultCrypto.reEncryptItemKeyForRecipient(
+            encryptedItemKey,
+            window.VaultPrivateKey,
+            result.public_key,
+        );
+
+        const path = `mountedActions.${index}.data`;
+        await Promise.all([
+            component.set(`${path}.recipient_id`, result.id),
+            component.set(`${path}.re_encrypted_item_key`, reEncryptedKey),
+        ]);
+
+        component.call('callMountedAction');
+    } catch {
+        await component.call('notifyError', 'Encryption failed. Please try again.');
+    }
 }
 
 async function handleEditCardAction(e, component, index) {
@@ -335,13 +407,14 @@ function setupZKNewItemForm() {
 
             const loginIndex   = actions.findIndex((a) => a?.name === "login");
             const passkeyIndex = actions.findIndex((a) => a?.name === "passkey");
-
             const cardIndex    = actions.findIndex((a) => a?.name === "card");
+            const shareIndex   = actions.findIndex((a) => a?.name === "share");
             const editIndex    = actions.findIndex((a) => a?.name === "edit");
 
             if (loginIndex !== -1)   return handleLoginAction(e, component, loginIndex);
             if (passkeyIndex !== -1) return handlePasskeyAction(e, component, passkeyIndex);
             if (cardIndex !== -1)    return handleCardAction(e, component, cardIndex);
+            if (shareIndex !== -1)   return handleShareAction(e, component, shareIndex);
             if (editIndex !== -1) {
                 const editData = actions[editIndex]?.data ?? {};
                 if ('encrypted_credential_id' in editData) return handleEditPasskeyAction(e, component, editIndex);

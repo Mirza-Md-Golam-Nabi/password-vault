@@ -72,8 +72,22 @@
                                 {{ $this->selectedItem->name }}
                             </h3>
                         </div>
-                        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-500 to-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-primary-500/20 flex-shrink-0">
-                            🔑
+
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button
+                                wire:click="mountAction('edit', @js(['id' => $this->selectedItem->id]))"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 bg-white dark:bg-zinc-900 hover:bg-primary-50 hover:text-primary-600 hover:border-primary-200 dark:hover:bg-primary-950/20 dark:hover:text-primary-400 dark:hover:border-primary-800 transition-all duration-200 shadow-sm"
+                            >
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                                Edit
+                            </button>
+
+                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-500 to-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-primary-500/20">
+                                🔑
+                            </div>
                         </div>
                     </div>
 

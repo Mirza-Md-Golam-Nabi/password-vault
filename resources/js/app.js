@@ -204,6 +204,29 @@ async function handleLoginAction(e, component, index) {
     component.call("callMountedAction");
 }
 
+async function handleEditPasswordAction(e, component, index) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const password = component.mountedActions[index]?.data?.password ?? "";
+    if (!password) return;
+
+    const publicKey = await component.call("getPublicKey");
+    if (!publicKey) return;
+
+    const { encryptedEntryBase64, entryIVBase64, encryptedItemKeyBase64 } =
+        await window.VaultCrypto.encryptEntry(password, publicKey);
+
+    const path = `mountedActions.${index}.data`;
+    await Promise.all([
+        component.set(`${path}.encrypted_password`, encryptedEntryBase64),
+        component.set(`${path}.iv`, entryIVBase64),
+        component.set(`${path}.encrypted_item_key`, encryptedItemKeyBase64),
+    ]);
+
+    component.call("callMountedAction");
+}
+
 async function handleCardAction(e, component, index) {
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -268,13 +291,63 @@ function setupZKNewItemForm() {
             const passkeyIndex = actions.findIndex((a) => a?.name === "passkey");
 
             const cardIndex    = actions.findIndex((a) => a?.name === "card");
+            const editIndex    = actions.findIndex((a) => a?.name === "edit");
 
             if (loginIndex !== -1)   return handleLoginAction(e, component, loginIndex);
             if (passkeyIndex !== -1) return handlePasskeyAction(e, component, passkeyIndex);
             if (cardIndex !== -1)    return handleCardAction(e, component, cardIndex);
+            if (editIndex !== -1)    return handleEditPasswordAction(e, component, editIndex);
         },
         true,
     );
+}
+
+// ─── Edit Modal — Decrypt & Pre-fill ─────────────────────────────────────────
+// fillForm() sends encrypted_password/iv/encrypted_item_key via hidden fields.
+// On each commit, JS decrypts and calls component.set() to fill the password
+// field. The password field has no dehydrated(false) so component.set() works.
+// editPrefillSet prevents re-decryption on subsequent commits once filled.
+
+const editPrefillSet = new Set();
+
+function setupZKEditPrefill() {
+    Livewire.hook('commit', ({ component, succeed }) => {
+        succeed(() => {
+            // component in hook context is the internal object — use Livewire.find()
+            // to get the proper proxy where PHP public properties are accessible.
+            const wire = Livewire.find(component.id);
+            if (!wire) return;
+
+            const actions = wire.mountedActions ?? [];
+            const editIdx = actions.findIndex((a) => a?.name === 'edit');
+
+            if (editIdx === -1) {
+                editPrefillSet.clear();
+                return;
+            }
+
+            const data = actions[editIdx]?.data ?? {};
+
+            if (!data.encrypted_password || !data.iv || !data.encrypted_item_key) return;
+            if (data.password) return;
+            if (!window.VaultPrivateKey) return;
+
+            const sessionKey = data.encrypted_password.slice(0, 16);
+            if (editPrefillSet.has(sessionKey)) return;
+            editPrefillSet.add(sessionKey);
+
+            window.VaultCrypto.decryptEntry(
+                data.encrypted_password,
+                data.iv,
+                data.encrypted_item_key,
+                window.VaultPrivateKey,
+            ).then((plaintext) => {
+                wire.set(`mountedActions.${editIdx}.data.password`, plaintext);
+            }).catch(() => {
+                editPrefillSet.delete(sessionKey);
+            });
+        });
+    });
 }
 
 // ─── Bootstrap ────────────────────────────────────────────────────────────────
@@ -287,6 +360,7 @@ document.addEventListener("livewire:init", async () => {
     setupZKRegisterForm();
     setupZKLoginForm();
     setupZKNewItemForm();
+    setupZKEditPrefill();
 
     document.addEventListener("livewire:navigated", async () => {
         await restorePrivateKey(); // Restore key after SPA navigation

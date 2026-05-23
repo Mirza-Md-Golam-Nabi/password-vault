@@ -94,7 +94,7 @@
                     {{-- Credentials --}}
                     {{-- wire:key forces Alpine to reinitialize when the selected item changes,
                          ensuring shown/plaintext state resets between items --}}
-                    <div class="space-y-5" wire:key="creds-{{ $this->selectedItem->id }}">
+                    <div class="space-y-5" wire:key="creds-{{ $this->selectedItem->id }}-{{ $this->selectedItem->updated_at?->timestamp }}">
 
                         {{-- Username --}}
                         <div class="group/field">
@@ -208,5 +208,8 @@
         .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #3f3f46; }
         .fi-main-ctn, .fi-main { overflow: visible !important; }
         .fi-page-header-main-ctn { padding-block: 0px !important; }
+        .fi-header { display: none !important; }
     </style>
+
+    <x-filament-actions::modals />
 </x-filament-panels::page>

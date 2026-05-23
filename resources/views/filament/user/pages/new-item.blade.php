@@ -64,6 +64,10 @@
         <p class="text-xs text-gray-400">Items are encrypted on this device before saving.</p>
     </div>
 
+    <style>
+        .fi-header { display: none !important; }
+    </style>
+
     {{-- এই দুটো লাইন যোগ করো --}}
     <x-filament-actions::modals />
 

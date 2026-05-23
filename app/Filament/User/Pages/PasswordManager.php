@@ -38,6 +38,11 @@ class PasswordManager extends Page
         return auth()->user()?->userKey?->public_key ?? '';
     }
 
+    // protected function getHeaderActions(): array
+    // {
+    //     return [];
+    // }
+
     protected function getActions(): array
     {
         return [
@@ -73,6 +78,8 @@ class PasswordManager extends Page
                             'encrypted_item_key' => $data['encrypted_item_key'],
                         ]);
 
+                    unset($this->items, $this->selectedItem);
+
                     Notification::make()
                         ->title('Updated successfully')
                         ->success()
@@ -102,6 +109,10 @@ class PasswordManager extends Page
             return null;
         }
 
-        return $this->items->firstWhere('id', $this->selectedItemId);
+        return Password::query()
+            ->where('id', $this->selectedItemId)
+            ->where('user_id', Auth::id())
+            ->select(['id', 'name', 'username', 'encrypted_password', 'iv', 'encrypted_item_key', 'updated_at'])
+            ->first();
     }
 }

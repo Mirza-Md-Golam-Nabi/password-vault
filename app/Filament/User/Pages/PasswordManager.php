@@ -38,11 +38,6 @@ class PasswordManager extends Page
         return auth()->user()?->userKey?->public_key ?? '';
     }
 
-    // protected function getHeaderActions(): array
-    // {
-    //     return [];
-    // }
-
     protected function getActions(): array
     {
         return [
@@ -69,7 +64,7 @@ class PasswordManager extends Page
                 ->modalWidth('md')
                 ->action(function (array $data, array $arguments): void {
                     Password::where('id', $arguments['id'])
-                        ->where('user_id', Auth::id())
+                        ->forUser(Auth::id())
                         ->update([
                             'name'               => $data['name'],
                             'username'           => $data['username'],
@@ -82,6 +77,27 @@ class PasswordManager extends Page
 
                     Notification::make()
                         ->title('Updated successfully')
+                        ->success()
+                        ->send();
+                }),
+
+            Action::make('delete')
+                ->modalHeading('Delete Item')
+                ->modalDescription('Are you sure you want to delete this item?')
+                ->modalSubmitActionLabel('Yes, delete')
+                ->color('danger')
+                ->requiresConfirmation()
+                ->action(function (array $arguments): void {
+                    Password::query()
+                        ->forUser(Auth::id())
+                        ->where('id', $arguments['id'])
+                        ->delete();
+
+                    $this->selectedItemId = null;
+                    unset($this->items, $this->selectedItem);
+
+                    Notification::make()
+                        ->title('Deleted successfully')
                         ->success()
                         ->send();
                 }),
